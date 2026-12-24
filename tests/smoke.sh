@@ -4,7 +4,7 @@ set -eu
 TMPD=$(mktemp -d /tmp/mdlp_smoke_XXXXXX)
 trap 'rm -rf "$TMPD"' EXIT
 
-./mdlp --version | grep -q "mdlp 0.2.0"
+./mdlp --version | grep -q "mdlp 0.3.0"
 ./mdlp --help | grep -q "list-formats"
 
 python3 - "$TMPD" <<'PY'

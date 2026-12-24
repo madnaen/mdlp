@@ -1,7 +1,7 @@
 WANGC   ?= wangc
 PREFIX  ?= $(HOME)/.local/bin
 
-.PHONY: all build install test clean
+.PHONY: all build install test bench clean
 
 all: build
 
@@ -15,6 +15,9 @@ install: build
 
 test: build
 	sh tests/smoke.sh
+
+bench: build
+	python3 scripts/bench.py
 
 clean:
 	rm -f mdlp

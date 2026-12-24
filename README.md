@@ -52,11 +52,14 @@ Native POSIX TCP socket HTTP/1.1 fast path (`http://`, automatic `curl` fallback
 | Local HTML extract + `-F` | `13.91 ms` | **`3.40 ms`** (`4.1×` faster) | — |
 | Local HTML extract + `-j` | `14.03 ms` | **`3.40 ms`** (`4.1×` faster) | — |
 | `10 MB` local HTTP download | `27.06 ms` | **`10.03 ms`** (`2.7×` faster, `~1.0 GB/s`) | **`1.55 MB`** |
+| **Live YouTube audio (`-x`, 197 KB MP3)** | — | **`10,742 ms`** *(network + ffmpeg)* | **`13.77 MB`** |
+
+Reproduce local benchmarks anytime via `make bench` (`scripts/bench.py`).
 
 ## Current Scope (Honest Notes)
 
-- On direct media downloads, HLS `.m3u8` remux, `og:video`/`og:image` extraction, and metadata queries, `mdlp` is fast and lightweight.
-- Complex encrypted/signed stream deciphering (e.g., YouTube JS player ciphers, authenticated cookies, DASH muxing) is **not yet implemented** — YouTube currently supports fast `oEmbed` metadata.
+- On direct media downloads, HLS `.m3u8` remux, `og:video`/`og:image` extraction, X/Twitter (`fxtwitter`), TikTok (`tikwm`), and YouTube Innertube streams (`-x` audio & video), `mdlp` works natively without Python.
+- Adaptive video+audio muxing (`1080p+`) and authenticated/cookie-gated sites are **not yet implemented**.
 
 ## License
 
