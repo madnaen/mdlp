@@ -328,8 +328,9 @@ fn extract_yt_stream_url(body: str, audio_only: bool) -> str {
     }
     var cur = str_sub(body, start_idx, str_len(body))
     var fallback_url = ""
+    var audio_fallback = ""
     var tries = 0
-    while tries < 20 {
+    while tries < 30 {
         var ui = str_index_of(cur, "\"url\": \"https://")
         var u_off: i64 = 8
         if ui < 0 {
@@ -347,18 +348,30 @@ fn extract_yt_stream_url(body: str, audio_only: bool) -> str {
         if fallback_url == "" {
             fallback_url = u
         }
-        let look = str_sub(cur, chunk_start, u_st + u_en)
-        if str_contains(look, needle) {
-            return u
-        }
-        var after_end: i64 = u_en + 300
-        if after_end > str_len(rest) { after_end = str_len(rest) }
-        let after = str_sub(rest, u_en, after_end)
-        if str_contains(after, needle) {
-            return u
+        if audio_only {
+            if str_contains(u, "itag=140") {
+                return u
+            }
+            if str_contains(u, "mime=audio") && audio_fallback == "" {
+                audio_fallback = u
+            }
+        } else {
+            let look = str_sub(cur, chunk_start, u_st + u_en)
+            if str_contains(look, needle) {
+                return u
+            }
+            var after_end: i64 = u_en + 300
+            if after_end > str_len(rest) { after_end = str_len(rest) }
+            let after = str_sub(rest, u_en, after_end)
+            if str_contains(after, needle) {
+                return u
+            }
         }
         cur = str_sub(rest, u_en + 1, str_len(rest))
         tries = tries + 1
+    }
+    if audio_only && audio_fallback != "" {
+        return audio_fallback
     }
     return fallback_url
 }
