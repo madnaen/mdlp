@@ -43,6 +43,8 @@ mdlp <url> -j                       # print metadata as JSON
 
 ## Benchmarks (Apple Silicon macOS)
 
+![mdlp vs Mediora and yt-dlp](assets/benchmarks.svg)
+
 Native POSIX TCP socket HTTP/1.1 fast path (`http://`, automatic `curl` fallback for `https://`, redirects, and chunked responses):
 
 | Benchmark | `mdlp` (before, `curl`) | **`mdlp` (after, POSIX socket)** | Peak RAM |

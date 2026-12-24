@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460" role="img" aria-label="mdlp v0.3.0 Benchmark Comparison">
+  <defs>
+    <style>
+      .bg { fill: #090e0c; stroke: #1f2e27; stroke-width: 1; }
+      .title { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e8f1ec; }
+      .subtitle { font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #7b9487; }
+      .sec { font: 700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #7b9487; letter-spacing: 0.6px; }
+      .lbl { font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #c6d6ce; }
+      .lbl-m { font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #34d399; }
+      .val { font: 600 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #c6d6ce; }
+      .val-m { font: 700 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #34d399; }
+      .meta { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #7b9487; }
+      .track { fill: #101714; }
+      .bar-m { fill: #34d399; }
+      .bar-e { fill: #58a6ff; }
+      .bar-y { fill: #e5b567; }
+      .sep { stroke: #1f2e27; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0.5" y="0.5" width="899" height="459" rx="12"/>
+  <text class="title" x="32" y="38">mdlp v0.3.0 (Wang, 51 KB) vs Mediora v0.6.1 (Mora, 336 KB) &amp; yt-dlp (36.2 MB)</text>
+  <text class="subtitle" x="32" y="58">Apple Silicon macOS · measured with scripts/bench.py &amp; /usr/bin/time -l · lower is better</text>
+  <line class="sep" x1="32" y1="74" x2="868" y2="74"/>
+
+  <!-- Binary Size -->
+  <text class="sec" x="32" y="102">BINARY SIZE (STRIPPED)</text>
+  <text class="lbl-m" x="32" y="128">mdlp (Wang)</text>
+  <rect class="track" x="170" y="116" width="440" height="14" rx="4"/>
+  <rect class="bar-m" x="170" y="116" width="4" height="14" rx="2"/>
+  <text class="val-m" x="622" y="127">50.8 KB</text>
+
+  <text class="lbl" x="32" y="152">mediora (Mora)</text>
+  <rect class="track" x="170" y="140" width="440" height="14" rx="4"/>
+  <rect class="bar-e" x="170" y="140" width="12" height="14" rx="4"/>
+  <text class="val" x="622" y="151">336.0 KB (6.6× larger)</text>
+
+  <text class="lbl" x="32" y="176">yt-dlp (Py)</text>
+  <rect class="track" x="170" y="164" width="440" height="14" rx="4"/>
+  <rect class="bar-y" x="170" y="164" width="440" height="14" rx="4"/>
+  <text class="val" x="622" y="175">36.2 MB (730× larger)</text>
+
+  <line class="sep" x1="32" y1="198" x2="868" y2="198"/>
+
+  <!-- Local Speed -->
+  <text class="sec" x="32" y="224">LOCAL BENCHMARKS — 10 MB HTTP &amp; STARTUP (MEDIAN)</text>
+  <text class="lbl-m" x="32" y="250">mdlp 10MB HTTP</text>
+  <rect class="track" x="170" y="238" width="440" height="14" rx="4"/>
+  <rect class="bar-m" x="170" y="238" width="180" height="14" rx="4"/>
+  <text class="val-m" x="622" y="249">9.81 ms · 1.55 MB RAM</text>
+
+  <text class="lbl" x="32" y="274">mediora 10MB</text>
+  <rect class="track" x="170" y="262" width="440" height="14" rx="4"/>
+  <rect class="bar-e" x="170" y="262" width="246" height="14" rx="4"/>
+  <text class="val" x="622" y="273">13.43 ms</text>
+
+  <text class="lbl-m" x="32" y="298">mdlp startup</text>
+  <rect class="track" x="170" y="286" width="440" height="14" rx="4"/>
+  <rect class="bar-m" x="170" y="286" width="52" height="14" rx="4"/>
+  <text class="val-m" x="622" y="297">2.84 ms (vs mediora 4.05 ms)</text>
+
+  <line class="sep" x1="32" y1="320" x2="868" y2="320"/>
+
+  <!-- Live Real-World -->
+  <text class="sec" x="32" y="346">LIVE REAL-WORLD DOWNLOADS (LATENCY &amp; PEAK RAM)</text>
+  <text class="lbl-m" x="32" y="372">YouTube (.mp4)</text>
+  <rect class="track" x="170" y="360" width="440" height="14" rx="4"/>
+  <rect class="bar-m" x="170" y="360" width="26" height="14" rx="4"/>
+  <text class="val-m" x="622" y="371">334 ms · 4.55 MB RAM</text>
+
+  <text class="lbl-m" x="32" y="396">TikTok (3.1 MB)</text>
+  <rect class="track" x="170" y="384" width="440" height="14" rx="4"/>
+  <rect class="bar-m" x="170" y="384" width="328" height="14" rx="4"/>
+  <text class="val-m" x="622" y="395">4,189 ms · 4.56 MB RAM</text>
+
+  <text class="meta" x="32" y="432">yt-dlp YouTube .m4a: 5,598 ms · 85.55 MB RAM (18.8× more RAM) · mediora-macos-arm64 v0.6.1 crashed SIGABRT on live HTTPS</text>
+</svg>
