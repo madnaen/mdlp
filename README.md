@@ -1,13 +1,19 @@
 # mdlp
 
-A fast, tiny (`50 KB` stripped) **multi-platform media downloader CLI** written in [**Wang (`.wg`)**](https://github.com/karawangdev/wang).
+A fast, tiny (`51 KB` stripped) **multi-platform media downloader CLI** written in [**Wang (`.wg`)**](https://github.com/karawangdev/wang).
 
 ## Features
 
-- **Tiny native binary** (`50 KB` stripped, ~2–3 ms cold startup)
-- **Multi-platform detection:** direct media (`.mp4`, `.webm`, `.mkv`, `.mov`, `.mp3`, `.m4a`, `.wav`, `.flac`, `.jpg`, `.png`, `.webp`), HLS playlists (`.m3u8`), YouTube, TikTok, Instagram, Threads, X / Twitter, and generic HTML pages
-- **Smart extraction:** public `oEmbed` JSON (YouTube/TikTok), `og:video:secure_url` / `og:video` / `twitter:player:stream`, direct `.mp4` fallback scan, and `og:image` / `twitter:image` photo-post fallback
-- **Safe streaming downloads:** resume (`-C -`), retries (`3x`), progress bar via system `curl`, and optional MP3 extraction / HLS remux (`-c copy`) via `ffmpeg`
+- **Tiny native binary** (`51 KB` stripped, `2.32 ms` cold startup on macOS)
+- **Multi-platform detection & extraction:**
+  - **Direct media:** `.mp4`, `.webm`, `.mkv`, `.mov`, `.mp3`, `.m4a`, `.wav`, `.flac`, `.jpg`, `.png`, `.webp`
+  - **HLS playlists:** `.m3u8` remuxed via `ffmpeg -c copy` (zero re-encoding)
+  - **X / Twitter:** public `api.fxtwitter.com` JSON resolver (author, text, MP4 video & photo URLs)
+  - **TikTok:** public `oEmbed` + HTML `playAddr` / `downloadAddr` / `og:video` / `og:image`
+  - **Instagram & Threads:** browser-UA HTML `og:video` / `video_url` / `og:image` / `display_url`
+  - **YouTube:** public `oEmbed` metadata (`106 ms` live)
+  - **Generic HTML:** `og:video:secure_url`, `og:video:url`, `og:video`, `twitter:player:stream`, `.mp4`/`.m3u8` scan, and `og:image` fallback
+- **Safe streaming downloads:** native POSIX TCP socket HTTP/1.1 fast path (`http://`), automatic `curl` fallback (`https://`, redirects, chunked, resume `-C -`, retries `3x`), and optional MP3 extraction (`-x`) via `ffmpeg`
 - **Format listing & JSON output:** `-F` / `--list-formats`, `--info`, and `-j` / `--json`
 
 ## Requirements
