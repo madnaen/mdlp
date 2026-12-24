@@ -1,0 +1,410 @@
+// mdlp - Fast, tiny multi-platform media downloader written in Wang (.wg)
+// Usage: mdlp <url> [-o output] [-F] [-x|--audio] [--info] [-j|--json]
+//
+// Supported sources:
+//   - Direct media URLs (.mp4, .webm, .mkv, .mov, .mp3, .m4a, .wav, .flac, .jpg, .png, .webp)
+//   - HLS playlists (.m3u8) via ffmpeg -c copy (zero re-encoding)
+//   - TikTok, YouTube (public oEmbed metadata + page fallback)
+//   - Instagram, Threads, X / Twitter & generic HTML pages (og:video, og:image, twitter:image, direct .mp4 scan)
+//
+// Requires: curl (built-in on macOS & Linux) and optionally ffmpeg (for HLS / --audio).
+
+fn strip_query(url: str) -> str {
+    let q = str_index_of(url, "?")
+    if q >= 0 {
+        return str_sub(url, 0, q)
+    }
+    return url
+}
+
+fn sanitize_name(s: str) -> str {
+    var out = str_trim(s)
+    out = str_replace(out, "/", "_")
+    out = str_replace(out, "\\", "_")
+    out = str_replace(out, ":", "_")
+    out = str_replace(out, "*", "_")
+    out = str_replace(out, "?", "_")
+    out = str_replace(out, "\"", "_")
+    out = str_replace(out, "<", "_")
+    out = str_replace(out, ">", "_")
+    out = str_replace(out, "|", "_")
+    out = str_replace(out, "\n", " ")
+    out = str_replace(out, "\r", "")
+    if out == "" {
+        return "mdlp_download"
+    }
+    if str_len(out) > 80 {
+        return str_sub(out, 0, 80)
+    }
+    return out
+}
+
+fn is_direct_media(url: str) -> bool {
+    let p = strip_query(url) |> str_lower
+    return str_ends_with(p, ".mp4") || str_ends_with(p, ".webm") || str_ends_with(p, ".mkv") || str_ends_with(p, ".mov") || str_ends_with(p, ".mp3") || str_ends_with(p, ".m4a") || str_ends_with(p, ".wav") || str_ends_with(p, ".flac") || str_ends_with(p, ".jpg") || str_ends_with(p, ".jpeg") || str_ends_with(p, ".png") || str_ends_with(p, ".webp")
+}
+
+fn is_image_url(url: str) -> bool {
+    let p = strip_query(url) |> str_lower
+    return str_ends_with(p, ".jpg") || str_ends_with(p, ".jpeg") || str_ends_with(p, ".png") || str_ends_with(p, ".webp")
+}
+
+fn is_hls(url: str) -> bool {
+    let p = strip_query(url) |> str_lower
+    return str_ends_with(p, ".m3u8")
+}
+
+fn detect_platform(url: str) -> str {
+    let l = str_lower(url)
+    if str_contains(l, "youtube.com/") || str_contains(l, "youtu.be/") { return "youtube" }
+    if str_contains(l, "tiktok.com/") { return "tiktok" }
+    if str_contains(l, "instagram.com/") { return "instagram" }
+    if str_contains(l, "threads.net/") || str_contains(l, "threads.com/") { return "threads" }
+    if str_contains(l, "twitter.com/") || str_contains(l, "x.com/") { return "x" }
+    if is_hls(url) { return "hls" }
+    if is_direct_media(url) { return "direct" }
+    return "webpage"
+}
+
+fn unescape_html(s: str) -> str {
+    var o = str_replace(s, "&amp;", "&")
+    o = str_replace(o, "&quot;", "\"")
+    o = str_replace(o, "&#39;", "'")
+    o = str_replace(o, "\\u0026", "&")
+    o = str_replace(o, "\\/", "/")
+    return o
+}
+
+fn extract_meta_attr(html: str, attr: str, name: str) -> str {
+    let n1 = attr + "=\"" + name + "\" content=\""
+    let i1 = str_index_of(html, n1)
+    if i1 >= 0 {
+        let st = i1 + str_len(n1)
+        let rest = str_sub(html, st, str_len(html))
+        let en = str_index_of(rest, "\"")
+        if en >= 0 {
+            return unescape_html(str_sub(rest, 0, en))
+        }
+    }
+    let n2 = attr + "='" + name + "' content='"
+    let i2 = str_index_of(html, n2)
+    if i2 >= 0 {
+        let st = i2 + str_len(n2)
+        let rest = str_sub(html, st, str_len(html))
+        let en = str_index_of(rest, "'")
+        if en >= 0 {
+            return unescape_html(str_sub(rest, 0, en))
+        }
+    }
+    return ""
+}
+
+fn extract_title(html: str) -> str {
+    let og = extract_meta_attr(html, "property", "og:title")
+    if og != "" { return og }
+    let tw = extract_meta_attr(html, "name", "twitter:title")
+    if tw != "" { return tw }
+    let t1 = str_index_of(html, "<title>")
+    if t1 >= 0 {
+        let rest = str_sub(html, t1 + 7, str_len(html))
+        let t2 = str_index_of(rest, "</title>")
+        if t2 >= 0 {
+            return unescape_html(str_trim(str_sub(rest, 0, t2)))
+        }
+    }
+    return ""
+}
+
+fn extract_video(html: str) -> str {
+    let v1 = extract_meta_attr(html, "property", "og:video:secure_url")
+    if v1 != "" { return v1 }
+    let v2 = extract_meta_attr(html, "property", "og:video:url")
+    if v2 != "" { return v2 }
+    let v3 = extract_meta_attr(html, "property", "og:video")
+    if v3 != "" { return v3 }
+    let v4 = extract_meta_attr(html, "name", "twitter:player:stream")
+    if v4 != "" { return v4 }
+    // Fallback: scan for first https://... .mp4 literal
+    let mp4 = str_index_of(html, ".mp4")
+    if mp4 > 8 {
+        var st = mp4
+        while st > 0 && st > mp4 - 512 {
+            let b = str_byte(html, st - 1)
+            if b == 34 || b == 39 || b == 32 || b == 60 || b == 62 {
+                break
+            }
+            st = st - 1
+        }
+        let cand = str_sub(html, st, mp4 + 4)
+        if str_starts_with(cand, "http://") || str_starts_with(cand, "https://") {
+            return unescape_html(cand)
+        }
+    }
+    return ""
+}
+
+fn extract_image(html: str) -> str {
+    let i1 = extract_meta_attr(html, "property", "og:image:secure_url")
+    if i1 != "" { return i1 }
+    let i2 = extract_meta_attr(html, "property", "og:image")
+    if i2 != "" { return i2 }
+    let i3 = extract_meta_attr(html, "name", "twitter:image")
+    if i3 != "" { return i3 }
+    return ""
+}
+
+fn default_ext(url: str, is_img: bool, audio_only: bool) -> str {
+    if audio_only { return ".mp3" }
+    let ext = path_ext(strip_query(url))
+    if ext != "" && str_len(ext) <= 5 { return ext }
+    if is_img { return ".jpg" }
+    return ".mp4"
+}
+
+fn default_out_name(url: str, audio_only: bool) -> str {
+    let clean = strip_query(url)
+    let base = path_base(clean)
+    if audio_only {
+        let ext = path_ext(base)
+        if ext != "" && str_len(base) > str_len(ext) {
+            return str_sub(base, 0, str_len(base) - str_len(ext)) + ".mp3"
+        }
+        return "audio.mp3"
+    }
+    if base != "" && str_contains(base, ".") {
+        return base
+    }
+    return "media.mp4"
+}
+
+fn print_formats(platform: str, title: str, media_url: str, img_url: str) -> void {
+    print(f"Platform: {platform}")
+    if title != "" {
+        print(f"Title   : {title}")
+    }
+    print("ID      EXT    TYPE     NOTE")
+    print("-------------------------------------------")
+    if media_url != "" {
+        var ext = path_ext(strip_query(media_url))
+        if ext == "" { ext = ".mp4" }
+        print(f"best    {ext}   video    primary stream")
+        print(f"audio   .mp3   audio    ffmpeg -x extract")
+    }
+    if img_url != "" {
+        var iext = path_ext(strip_query(img_url))
+        if iext == "" { iext = ".jpg" }
+        print(f"thumb   {iext}   image    og:image / thumbnail")
+    }
+    if media_url == "" && img_url == "" {
+        print("(no direct media stream discovered)")
+    }
+}
+
+fn fetch_oembed_json(platform: str, url: str) -> str {
+    if platform == "youtube" {
+        return http_get("https://www.youtube.com/oembed?url=" + url + "&format=json")
+    }
+    if platform == "tiktok" {
+        return http_get("https://www.tiktok.com/oembed?url=" + url)
+    }
+    return ""
+}
+
+fn main() {
+    if arg_has("-h") || arg_has("--help") {
+        print("mdlp - Fast multi-platform media downloader (Wang)")
+        print("Usage: mdlp <url> [-o output] [-F] [-x|--audio] [--info] [-j|--json]")
+        print("Flags:")
+        print("  -o, --output <path>  Output filename")
+        print("  -F, --list-formats   List discovered formats")
+        print("  -x, --audio          Extract audio to MP3 (requires ffmpeg)")
+        print("  --info               Show metadata without downloading")
+        print("  -j, --json           Output metadata as JSON")
+        print("  -v, --version        Show version")
+        return
+    }
+    if arg_has("-v") || arg_has("--version") {
+        print("mdlp 0.1.0 (pure-Wang multi-platform media downloader)")
+        return
+    }
+
+    let pos = args_pos()
+    if len(pos) < 1 {
+        eprint("usage: mdlp <url> [-o output] [-F] [-x|--audio] [--info] [-j|--json]")
+        os_exit(1)
+    }
+
+    let url = pos[0]
+    var out_arg = arg_val("-o", "")
+    if out_arg == "" { out_arg = arg_val("--output", "") }
+    let list_fmt = arg_has("-F") || arg_has("--list-formats")
+    let audio_only = arg_has("-x") || arg_has("--audio")
+    let info_only = arg_has("--info")
+    let as_json = arg_has("-j") || arg_has("--json")
+    let t0 = time_ms()
+    let platform = detect_platform(url)
+
+    // 1. Direct media URL
+    if platform == "direct" {
+        var out_path = out_arg
+        if out_path == "" {
+            out_path = default_out_name(url, audio_only)
+        }
+        let dt = time_ms() - t0
+        if as_json {
+            print("{\"platform\":\"direct\",\"url\":" + json_quote(url) + ",\"output\":" + json_quote(out_path) + ",\"elapsed_ms\":" + i64_to_str(dt) + "}")
+            return
+        }
+        if list_fmt {
+            if is_image_url(url) {
+                print_formats("direct", path_base(strip_query(url)), "", url)
+            } else {
+                print_formats("direct", path_base(strip_query(url)), url, "")
+            }
+            return
+        }
+        if info_only {
+            print(f"Platform: direct\nURL     : {url}\nOutput  : {out_path}")
+            return
+        }
+        var dl_path = out_path
+        if audio_only {
+            dl_path = out_path + ".part.media"
+        }
+        if !http_download(url, dl_path) {
+            eprint("mdlp: download failed")
+            os_exit(1)
+        }
+        if audio_only {
+            let fcmd = "ffmpeg -y -loglevel error -i " + shell_quote(dl_path) + " -vn -q:a 2 " + shell_quote(out_path)
+            let _o = proc_run(fcmd)
+            let _rm = fs_remove(dl_path)
+            if proc_last_code() != 0 {
+                eprint("mdlp: ffmpeg audio extraction failed")
+                os_exit(1)
+            }
+        }
+        let sz = fs_size(out_path)
+        let dt2 = time_ms() - t0
+        print(f"Saved: {out_path} ({sz} bytes, {dt2} ms)")
+        return
+    }
+
+    // 2. HLS playlist (.m3u8)
+    if platform == "hls" {
+        var out_path = out_arg
+        if out_path == "" {
+            if audio_only { out_path = "stream.mp3" } else { out_path = "stream.mp4" }
+        }
+        let dt = time_ms() - t0
+        if as_json {
+            print("{\"platform\":\"hls\",\"url\":" + json_quote(url) + ",\"output\":" + json_quote(out_path) + ",\"elapsed_ms\":" + i64_to_str(dt) + "}")
+            return
+        }
+        if list_fmt {
+            print_formats("hls", "HLS stream", url, "")
+            return
+        }
+        if info_only {
+            print(f"Platform: hls\nURL     : {url}\nOutput  : {out_path}")
+            return
+        }
+        var cmd = "ffmpeg -y -loglevel error -stats -i " + shell_quote(url) + " -c copy " + shell_quote(out_path)
+        if audio_only {
+            cmd = "ffmpeg -y -loglevel error -stats -i " + shell_quote(url) + " -vn -q:a 2 " + shell_quote(out_path)
+        }
+        let _o = proc_run(cmd)
+        if proc_last_code() != 0 {
+            eprint("mdlp: ffmpeg failed on HLS stream")
+            os_exit(1)
+        }
+        let sz = fs_size(out_path)
+        let dt2 = time_ms() - t0
+        print(f"Saved: {out_path} ({sz} bytes, {dt2} ms)")
+        return
+    }
+
+    // 3. Multi-platform metadata & extraction (YouTube, TikTok, Instagram, Threads, X, generic)
+    var title = ""
+    var author = ""
+    var video = ""
+    var image = ""
+
+    if platform == "youtube" || platform == "tiktok" {
+        let oe = fetch_oembed_json(platform, url)
+        if proc_last_code() == 0 && oe != "" {
+            title = json_get(oe, "title")
+            author = json_get(oe, "author_name")
+            image = json_get(oe, "thumbnail_url")
+        }
+    }
+
+    if platform != "youtube" {
+        let html = http_get(url)
+        if proc_last_code() == 0 && html != "" {
+            if title == "" { title = extract_title(html) }
+            video = extract_video(html)
+            let img2 = extract_image(html)
+            if img2 != "" { image = img2 }
+        }
+    }
+
+    let dt = time_ms() - t0
+    if as_json {
+        print("{\"platform\":" + json_quote(platform) + ",\"title\":" + json_quote(title) + ",\"author\":" + json_quote(author) + ",\"video\":" + json_quote(video) + ",\"image\":" + json_quote(image) + ",\"elapsed_ms\":" + i64_to_str(dt) + "}")
+        return
+    }
+    if list_fmt {
+        print_formats(platform, title, video, image)
+        return
+    }
+    if info_only {
+        print(f"Platform: {platform}")
+        if title != "" { print(f"Title   : {title}") }
+        if author != "" { print(f"Author  : {author}") }
+        if video != "" { print(f"Video   : {video}") }
+        if image != "" { print(f"Image   : {image}") }
+        print(f"Time    : {dt} ms")
+        return
+    }
+
+    // Choose downloadable target (prefer video, fallback to image for photo posts like Threads/IG)
+    var target_url = video
+    var is_img = false
+    if target_url == "" && image != "" {
+        target_url = image
+        is_img = true
+    }
+    if target_url == "" {
+        eprint(f"mdlp: no direct stream extracted for {platform} (metadata fetched in {dt} ms).")
+        if title != "" {
+            print(f"Title   : {title}")
+        }
+        os_exit(1)
+    }
+
+    var out_path = out_arg
+    if out_path == "" {
+        out_path = sanitize_name(title) + default_ext(target_url, is_img, audio_only)
+    }
+    var dl_path = out_path
+    if audio_only && !is_img {
+        dl_path = out_path + ".part.media"
+    }
+    if !http_download(target_url, dl_path) {
+        eprint("mdlp: download failed")
+        os_exit(1)
+    }
+    if audio_only && !is_img {
+        let fcmd = "ffmpeg -y -loglevel error -i " + shell_quote(dl_path) + " -vn -q:a 2 " + shell_quote(out_path)
+        let _o = proc_run(fcmd)
+        let _rm = fs_remove(dl_path)
+        if proc_last_code() != 0 {
+            eprint("mdlp: ffmpeg audio extraction failed")
+            os_exit(1)
+        }
+    }
+    let sz = fs_size(out_path)
+    let dt2 = time_ms() - t0
+    print(f"Saved: {out_path} ({sz} bytes, {dt2} ms)")
+}
