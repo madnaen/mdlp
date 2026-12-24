@@ -201,6 +201,38 @@ fn extract_image(html: str) -> str {
     return ""
 }
 
+fn extract_ig_code(url: str) -> str {
+    var idx = str_index_of(url, "/reel/")
+    var off: i64 = 6
+    if idx < 0 {
+        idx = str_index_of(url, "/reels/")
+        off = 7
+    }
+    if idx < 0 {
+        idx = str_index_of(url, "/p/")
+        off = 3
+    }
+    if idx < 0 {
+        idx = str_index_of(url, "/tv/")
+        off = 4
+    }
+    if idx < 0 {
+        return ""
+    }
+    let st = idx + off
+    let n = str_len(url)
+    var en = st
+    while en < n {
+        let b = str_byte(url, en)
+        if b == 47 || b == 63 || b == 35 || b == 38 { break }
+        en = en + 1
+    }
+    if en == st {
+        return ""
+    }
+    return str_sub(url, st, en)
+}
+
 fn extract_tweet_id(url: str) -> str {
     let marker = "/status/"
     let idx = str_index_of(url, marker)
@@ -567,6 +599,20 @@ fn main() {
                 title = json_get(oe, "title")
                 author = json_get(oe, "author_name")
                 image = json_get(oe, "thumbnail_url")
+            }
+        }
+    }
+
+    if video == "" && platform == "instagram" {
+        let code = extract_ig_code(url)
+        if code != "" {
+            let ehtml = http_fetch_page("https://www.instagram.com/p/" + code + "/embed/captioned/")
+            if proc_last_code() == 0 && ehtml != "" {
+                if title == "" { title = extract_title(ehtml) }
+                let ev = extract_video(ehtml)
+                if ev != "" { video = ev }
+                let ei = extract_image(ehtml)
+                if ei != "" { image = ei }
             }
         }
     }
