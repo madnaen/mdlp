@@ -381,6 +381,7 @@ fn main() {
         print("  -o, --output <path>  Output filename")
         print("  -F, --list-formats   List discovered formats")
         print("  -x, --audio          Extract audio to MP3 (requires ffmpeg)")
+        print("  --m4a                Download direct audio stream (.m4a, no transcode)")
         print("  --info               Show metadata without downloading")
         print("  -j, --json           Output metadata as JSON")
         print("  -v, --version        Show version")
@@ -401,7 +402,8 @@ fn main() {
     var out_arg = arg_val("-o", "")
     if out_arg == "" { out_arg = arg_val("--output", "") }
     let list_fmt = arg_has("-F") || arg_has("--list-formats")
-    let audio_only = arg_has("-x") || arg_has("--audio")
+    let direct_m4a = arg_has("--m4a") || str_ends_with(str_lower(out_arg), ".m4a")
+    let audio_only = arg_has("-x") || arg_has("--audio") || direct_m4a
     let info_only = arg_has("--info")
     let as_json = arg_has("-j") || arg_has("--json")
     let t0 = time_ms()
@@ -604,12 +606,12 @@ fn main() {
         out_path = sanitize_name(title) + default_ext(target_url, is_img, audio_only)
     }
     var dl_path = out_path
-    if audio_only && !is_img {
+    if audio_only && !is_img && !direct_m4a {
         dl_path = out_path + ".part.media"
     }
     if str_ends_with(strip_query(target_url) |> str_lower, ".m3u8") {
         var hcmd = "ffmpeg -y -loglevel error -stats -i " + shell_quote(target_url) + " -c copy " + shell_quote(out_path)
-        if audio_only {
+        if audio_only && !direct_m4a {
             hcmd = "ffmpeg -y -loglevel error -stats -i " + shell_quote(target_url) + " -vn -q:a 2 " + shell_quote(out_path)
         }
         let _ho = proc_run(hcmd)
@@ -622,7 +624,7 @@ fn main() {
             eprint("mdlp: download failed")
             os_exit(1)
         }
-        if audio_only && !is_img {
+        if audio_only && !is_img && !direct_m4a {
             let fcmd = "ffmpeg -y -loglevel error -i " + shell_quote(dl_path) + " -vn -q:a 2 " + shell_quote(out_path)
             let _o = proc_run(fcmd)
             let _rm = fs_remove(dl_path)
