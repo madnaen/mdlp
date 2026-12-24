@@ -35,6 +35,18 @@ mdlp <url> --info                   # print metadata without downloading
 mdlp <url> -j                       # print metadata as JSON
 ```
 
+## Benchmarks (Apple Silicon macOS)
+
+Native POSIX TCP socket HTTP/1.1 fast path (`http://`, automatic `curl` fallback for `https://`, redirects, and chunked responses):
+
+| Benchmark | `mdlp` (before, `curl`) | **`mdlp` (after, POSIX socket)** | Peak RAM |
+| :--- | ---: | ---: | ---: |
+| Cold startup (`--version`) | `3.58 ms` | **`2.52 ms`** | — |
+| Help output (`--help`) | `2.47 ms` | **`2.44 ms`** | — |
+| Local HTML extract + `-F` | `13.91 ms` | **`3.40 ms`** (`4.1×` faster) | — |
+| Local HTML extract + `-j` | `14.03 ms` | **`3.40 ms`** (`4.1×` faster) | — |
+| `10 MB` local HTTP download | `27.06 ms` | **`10.03 ms`** (`2.7×` faster, `~1.0 GB/s`) | **`1.55 MB`** |
+
 ## Current Scope (Honest Notes)
 
 - On direct media downloads, HLS `.m3u8` remux, `og:video`/`og:image` extraction, and metadata queries, `mdlp` is fast and lightweight.
